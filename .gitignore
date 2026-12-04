@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+client/node_modules/
+server/node_modules/
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+.env.example
+**/.env.example
+client/.env
+server/.env
+server/serviceAccountKey.json
+*-firebase-adminsdk-*.json
+
+# Builds & Logs
+client/dist/
+dist/
+*.log
+npm-debug.log*
+
+# OS / Editor
+.DS_Store
+.vscode/
+.idea/
