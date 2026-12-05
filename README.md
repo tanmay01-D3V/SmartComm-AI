@@ -32,18 +32,12 @@ AI_Tools_Final_Project/
 
 ### 1. Configure the Backend (`server/.env`)
 
-Copy the example environment file:
-
-```bash
-cp server/.env.example server/.env
-```
-
-Edit `server/.env`:
-1. **Access Code:** Set `ACCESS_CODE` to a secret code you will enter in the UI to unlock the app (e.g. `SMARTCOMM-DEPT-2026`).
+Create `server/.env` with the variables below:
+1. **Access Code:** Set `ACCESS_CODE` to a unique secret code you will enter in the UI to unlock the app.
 2. **Google Gemini API Key:**
    - Go to [Google AI Studio](https://aistudio.google.com/) and copy your API key.
    - Paste it into `GEMINI_API_KEY=...` in `server/.env`.
-   - Keep `GEMINI_MODEL=gemini-2.5-flash` (or change to another supported Gemini model).
+   - Keep `GEMINI_MODEL=gemini-3.5-flash-lite` (or change to another supported Gemini model).
 3. **Firebase Firestore (Service Account):**
    - Open the [Firebase Console](https://console.firebase.google.com/) and select your project.
    - Ensure **Firestore Database** is created (in Native mode).
@@ -53,11 +47,13 @@ Edit `server/.env`:
 
 ### 2. Configure the Frontend (`client/.env`)
 
-```bash
-cp client/.env.example client/.env
+Create `client/.env` when a non-default API URL is needed:
+
+```dotenv
+VITE_API_BASE_URL=http://localhost:5000/api
 ```
 
-The default `VITE_API_BASE_URL=http://localhost:5000/api` matches the local Express server.
+If omitted, the frontend uses `http://localhost:5000/api`.
 
 ---
 
@@ -89,4 +85,41 @@ Open `http://localhost:5173` in your browser and enter your `ACCESS_CODE`.
 ## Verification
 
 - **Backend unit tests:** `npm --prefix server test`
+- **Frontend unit tests:** `npm --prefix client test`
 - **Frontend production build:** `npm --prefix client run build`
+
+The test suite covers frontend form/save validation, backend draft payload validation,
+Firestore error mapping, the six-part prompt structure, Gemini consent, and five
+representative communication scenarios. Unit tests do not call a live Gemini account.
+
+## API Behavior
+
+- `GET /api/health` returns server health.
+- `POST /api/auth/verify` verifies the shared department access code and sets an
+  HTTP-only session cookie.
+- `GET /api/auth/status` reports whether the current server session is valid.
+- `POST /api/auth/logout` invalidates the current session and clears the cookie.
+- `POST /api/generate` validates and sends a consented draft request to Gemini.
+- `GET /api/drafts` lists only drafts owned by the current session.
+- `POST /api/drafts` creates a session-owned draft.
+- `GET|PATCH|DELETE /api/drafts/:id` reads or mutates a session-owned draft.
+
+## Current Limitations
+
+- Authentication is a shared department access code plus an in-memory opaque browser
+  session, not individual user accounts.
+- Sessions do not survive a backend restart and are not shared across server instances.
+- Firebase credentials and a live Gemini API key must be configured for real
+  generation and persistent draft operations.
+- Existing Firestore drafts that do not contain the new `ownerId` field are not
+  visible to new session-owned clients and require an authorized migration/cleanup.
+- Generated text should always be reviewed; the app does not send it automatically.
+
+## Gemini 502 Troubleshooting
+
+If draft generation returns HTTP 502, check the backend terminal for the safe
+`providerStatus` or `providerCode` diagnostic. The server does not log the API key,
+prompt, or provider's raw error message. Verify that `GEMINI_API_KEY` is a valid
+Google AI Studio key, that the selected `GEMINI_MODEL` is available to that key,
+and restart the backend after changing `server/.env`. Never paste the API key into
+logs, screenshots, or support messages.
