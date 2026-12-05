@@ -123,3 +123,37 @@ prompt, or provider's raw error message. Verify that `GEMINI_API_KEY` is a valid
 Google AI Studio key, that the selected `GEMINI_MODEL` is available to that key,
 and restart the backend after changing `server/.env`. Never paste the API key into
 logs, screenshots, or support messages.
+
+## Deploying with Render and Vercel
+
+### Backend on Render
+
+1. Create a Render **Blueprint** from this repository; it reads `render.yaml` and
+   creates the Node web service with `/api/health` as its health check.
+2. Set `CLIENT_ORIGIN` to the exact deployed Vercel origin, including `https://`
+   and without a trailing slash.
+3. Enter `ACCESS_CODE`, `GEMINI_API_KEY`, and the three Firebase credential values
+   as Render environment secrets. Do not commit these values.
+4. Deploy and confirm `https://<render-service>.onrender.com/api/health` returns
+   `{"status":"ok","service":"smartcomm-ai-server"}`.
+
+### Frontend on Vercel
+
+1. Import the same repository into Vercel and set **Root Directory** to `client`.
+2. Use the Vite defaults: build command `npm run build`, output directory `dist`.
+3. Add `VITE_API_BASE_URL` as a Vercel environment variable with the Render API
+   base URL, for example `https://<render-service>.onrender.com/api`.
+4. Redeploy after setting the variable. Set Render's `CLIENT_ORIGIN` to the
+   resulting Vercel production origin.
+
+The API uses credentialed cross-origin requests. Production sessions require
+HTTPS and `SameSite=None; Secure`; some browsers may restrict third-party cookies
+between default `vercel.app` and `onrender.com` domains. For reliable browser
+sessions, use custom frontend/API domains under the same registrable domain and
+set `CLIENT_ORIGIN` to the frontend origin.
+
+The current session store is in-memory: redeploys/restarts invalidate sessions,
+and scaling the Render service to multiple instances can cause authentication
+failures. Keep one instance unless session storage is moved to a shared durable
+store. Also rotate any access code that may have appeared in earlier repository
+history before deploying.

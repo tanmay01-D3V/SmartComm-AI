@@ -21,23 +21,25 @@ function getSessionToken(req) {
   return cookie ? decodeURIComponent(cookie.slice(prefix.length)) : '';
 }
 
+function getSessionCookieOptions() {
+  const secure = process.env.NODE_ENV === 'production';
+  return {
+    httpOnly: true,
+    secure,
+    sameSite: secure ? 'none' : 'lax',
+    path: '/api',
+  };
+}
+
 function setSessionCookie(res, token) {
   res.cookie(SESSION_COOKIE_NAME, token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    path: '/api',
+    ...getSessionCookieOptions(),
     maxAge: 12 * 60 * 60 * 1000,
   });
 }
 
 export function clearSessionCookie(res) {
-  res.clearCookie(SESSION_COOKIE_NAME, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    path: '/api',
-  });
+  res.clearCookie(SESSION_COOKIE_NAME, getSessionCookieOptions());
 }
 
 function safeCompare(a, b) {
@@ -47,7 +49,7 @@ function safeCompare(a, b) {
 }
 
 /**
- * Verifies the shared department access code from the `x-access-code` header.
+ * Requires a valid session created after the shared department access code is verified.
  */
 export function requireAccessCode(req, res, next) {
   const configuredCode = process.env.ACCESS_CODE?.trim();
