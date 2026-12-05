@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Check, Copy, Info, RotateCcw, Save } from 'lucide-react';
 import { PREDEFINED_CATEGORIES } from '../constants/options';
+import { validateSaveDraft } from '../utils/validation';
 
 export default function DraftEditor({
   draft,
@@ -16,7 +17,7 @@ export default function DraftEditor({
   const [copied, setCopied] = useState(false);
   const [title, setTitle] = useState(draft.title || '');
   const [selectedCategory, setSelectedCategory] = useState(
-    draft.category || 'Academic'
+    draft.category || PREDEFINED_CATEGORIES[0]
   );
   const [customCategory, setCustomCategory] = useState('');
   const [saveError, setSaveError] = useState('');
@@ -31,7 +32,7 @@ export default function DraftEditor({
       setSelectedCategory('__custom__');
       setCustomCategory(draft.category);
     } else {
-      setSelectedCategory(draft.category || 'Academic');
+      setSelectedCategory(draft.category || PREDEFINED_CATEGORIES[0]);
       setCustomCategory('');
     }
     setSaveError('');
@@ -61,16 +62,13 @@ export default function DraftEditor({
         ? customCategory.trim()
         : selectedCategory;
 
-    if (!draft.body?.trim()) {
-      setSaveError('Generate or write a draft body before saving.');
-      return;
-    }
-    if (!title.trim()) {
-      setSaveError('Please enter a draft title so you can find it later.');
-      return;
-    }
-    if (!resolvedCategory) {
-      setSaveError('Please select or enter a category.');
+    const validation = validateSaveDraft({
+      body: draft.body,
+      title,
+      category: resolvedCategory,
+    });
+    if (!validation.isValid) {
+      setSaveError(validation.error);
       return;
     }
 

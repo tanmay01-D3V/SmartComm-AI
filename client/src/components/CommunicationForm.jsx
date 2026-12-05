@@ -184,11 +184,27 @@ export default function CommunicationForm({
         <div className="flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
           <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
           <span>
-            Privacy tip: Avoid pasting sensitive personal records (such as
-            private phone numbers, grades, or disciplinary histories) unless
-            necessary.
+            Privacy notice: The purpose and important details are sent to
+            Google Gemini for draft generation. Avoid sensitive personal
+            records unless necessary.
           </span>
         </div>
+
+        <label className="flex items-start gap-2 text-xs text-slate-700">
+          <input
+            type="checkbox"
+            checked={Boolean(formData.dataProcessingConsent)}
+            onChange={(e) => handleField('dataProcessingConsent', e.target.checked)}
+            className="mt-0.5 h-4 w-4 rounded border-slate-300"
+            aria-invalid={Boolean(fieldErrors.dataProcessingConsent)}
+          />
+          <span>I consent to sending this draft input to Google Gemini.</span>
+        </label>
+        {fieldErrors.dataProcessingConsent && (
+          <p className="text-xs text-red-600">
+            {fieldErrors.dataProcessingConsent}
+          </p>
+        )}
 
         <button
           type="submit"

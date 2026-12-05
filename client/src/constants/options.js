@@ -20,9 +20,10 @@ export const TONES = [
 ];
 
 export const PREDEFINED_CATEGORIES = [
-  'Academic',
-  'Events',
-  'Administrative',
-  'Urgent',
-  'General',
+  'Leave Requests',
+  'Event Invitations',
+  'Reminders',
+  'Official Updates',
+  'Parent Communication',
+  'External Communication',
 ];
