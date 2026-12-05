@@ -8,7 +8,7 @@ import { generateCommunicationDraft } from '../services/geminiService.js';
 
 const router = Router();
 
-function validateGenerateInput(body) {
+export function validateGenerateInput(body) {
   const fieldErrors = {};
 
   if (!ALLOWED_AUDIENCES.includes(body?.audience)) {
@@ -28,11 +28,23 @@ function validateGenerateInput(body) {
     fieldErrors.purpose = 'Purpose must be 200 characters or fewer.';
   }
 
-  const details = typeof body?.details === 'string' ? body.details.trim() : '';
+  const rawDetails =
+    typeof body?.details === 'string'
+      ? body.details
+      : typeof body?.importantDetails === 'string'
+        ? body.importantDetails
+        : '';
+  const details = rawDetails.trim();
   if (!details) {
-    fieldErrors.details = 'Please supply important details (names, dates, venues, deadlines, etc.).';
+    fieldErrors.details =
+      'Please supply important details (names, dates, venues, deadlines, etc.).';
   } else if (details.length > 4000) {
     fieldErrors.details = 'Important details must be 4,000 characters or fewer.';
+  }
+
+  if (body?.dataProcessingConsent !== true) {
+    fieldErrors.dataProcessingConsent =
+      'Consent is required before sending details to the Gemini service.';
   }
 
   return {
@@ -44,6 +56,7 @@ function validateGenerateInput(body) {
       tone: body?.tone,
       purpose,
       details,
+      dataProcessingConsent: body?.dataProcessingConsent === true,
     },
   };
 }
