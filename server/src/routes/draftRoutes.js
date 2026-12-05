@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   createDraft,
   deleteDraft,
+  getDraftById,
   listDrafts,
   PREDEFINED_CATEGORIES,
   updateDraft,
@@ -9,7 +10,7 @@ import {
 
 const router = Router();
 
-function validateDraftPayload(body, isPartial = false) {
+export function validateDraftPayload(body, isPartial = false) {
   const fieldErrors = {};
   const cleaned = {};
 
@@ -70,13 +71,22 @@ function validateDraftPayload(body, isPartial = false) {
 router.get('/', async (req, res, next) => {
   try {
     const category = typeof req.query.category === 'string' ? req.query.category.trim() : '';
-    const drafts = await listDrafts(category);
+    const drafts = await listDrafts(category, req.ownerId);
     const customCategories = drafts
       .map((d) => d.category)
       .filter((c) => c && !PREDEFINED_CATEGORIES.includes(c));
     const categories = Array.from(new Set([...PREDEFINED_CATEGORIES, ...customCategories]));
 
     return res.json({ drafts, categories });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.get('/:id', async (req, res, next) => {
+  try {
+    const draft = await getDraftById(req.params.id, req.ownerId);
+    return res.json(draft);
   } catch (err) {
     return next(err);
   }
@@ -92,7 +102,7 @@ router.post('/', async (req, res, next) => {
       });
     }
 
-    const created = await createDraft(cleaned);
+    const created = await createDraft(cleaned, req.ownerId);
     return res.status(201).json(created);
   } catch (err) {
     return next(err);
@@ -109,7 +119,7 @@ router.patch('/:id', async (req, res, next) => {
       });
     }
 
-    const updated = await updateDraft(req.params.id, cleaned);
+    const updated = await updateDraft(req.params.id, cleaned, req.ownerId);
     return res.json(updated);
   } catch (err) {
     return next(err);
@@ -118,7 +128,7 @@ router.patch('/:id', async (req, res, next) => {
 
 router.delete('/:id', async (req, res, next) => {
   try {
-    const result = await deleteDraft(req.params.id);
+    const result = await deleteDraft(req.params.id, req.ownerId);
     return res.json(result);
   } catch (err) {
     return next(err);
