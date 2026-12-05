@@ -9,7 +9,16 @@ export function errorHandler(err, _req, res, _next) {
       : err.message || 'An unexpected error occurred.';
 
   if (statusCode >= 500) {
-    console.error(`[Server Error ${statusCode}]:`, err.message);
+    const diagnostics = [
+      err.providerStatus && `providerStatus=${err.providerStatus}`,
+      err.providerCode && `providerCode=${err.providerCode}`,
+    ]
+      .filter(Boolean)
+      .join(' ');
+    console.error(
+      `[Server Error ${statusCode}]${diagnostics ? ` ${diagnostics}` : ''}:`,
+      err.message
+    );
   }
 
   res.status(statusCode).json({
