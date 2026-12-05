@@ -1,25 +1,23 @@
 const API_BASE =
   import.meta.env.VITE_API_BASE_URL?.replace(/\/$/, '') || 'http://localhost:5000/api';
 
-const ACCESS_CODE_KEY = 'smartcomm_access_code';
+let hasAuthenticatedSession = false;
 
 export function getStoredAccessCode() {
-  return sessionStorage.getItem(ACCESS_CODE_KEY) || '';
+  return hasAuthenticatedSession;
 }
 
-export function setStoredAccessCode(code) {
-  sessionStorage.setItem(ACCESS_CODE_KEY, code);
+export function setStoredAccessCode(_code) {
+  hasAuthenticatedSession = true;
 }
 
 export function clearStoredAccessCode() {
-  sessionStorage.removeItem(ACCESS_CODE_KEY);
+  hasAuthenticatedSession = false;
 }
 
 async function request(path, options = {}) {
-  const code = getStoredAccessCode();
   const headers = {
     'Content-Type': 'application/json',
-    ...(code ? { 'x-access-code': code } : {}),
     ...options.headers,
   };
 
@@ -28,6 +26,7 @@ async function request(path, options = {}) {
     res = await fetch(`${API_BASE}${path}`, {
       ...options,
       headers,
+      credentials: 'include',
     });
   } catch {
     throw new Error(
@@ -50,6 +49,14 @@ export async function verifyAccessCode(accessCode) {
     method: 'POST',
     body: JSON.stringify({ accessCode }),
   });
+}
+
+export async function checkSession() {
+  return request('/auth/status');
+}
+
+export async function logoutSession() {
+  return request('/auth/logout', { method: 'POST' });
 }
 
 export async function generateDraft(payload) {

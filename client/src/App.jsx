@@ -13,14 +13,16 @@ import {
 } from './constants/options';
 import {
   clearStoredAccessCode,
+  checkSession,
   createDraft,
   deleteDraft,
   fetchDrafts,
   generateDraft,
-  getStoredAccessCode,
+  logoutSession,
   setStoredAccessCode,
   updateDraft,
 } from './services/api';
+import { validateCommunicationForm } from './utils/validation';
 
 const INITIAL_FORM = {
   audience: AUDIENCES[0],
@@ -28,6 +30,7 @@ const INITIAL_FORM = {
   tone: TONES[0],
   purpose: '',
   details: '',
+  dataProcessingConsent: false,
 };
 
 const INITIAL_DRAFT = {
@@ -39,7 +42,7 @@ const INITIAL_DRAFT = {
 };
 
 export default function App() {
-  const [authorized, setAuthorized] = useState(Boolean(getStoredAccessCode()));
+  const [authorized, setAuthorized] = useState(false);
   const [activeTab, setActiveTab] = useState('generate');
 
   const [formData, setFormData] = useState(INITIAL_FORM);
@@ -57,6 +60,18 @@ export default function App() {
   const [isLoadingDrafts, setIsLoadingDrafts] = useState(false);
 
   const [banner, setBanner] = useState(null);
+
+  useEffect(() => {
+    checkSession()
+      .then(() => {
+        setStoredAccessCode('');
+        setAuthorized(true);
+      })
+      .catch(() => {
+        clearStoredAccessCode();
+        setAuthorized(false);
+      });
+  }, []);
 
   const handleAuthError = useCallback((err) => {
     if (err.status === 401 || err.status === 403) {
@@ -98,6 +113,7 @@ export default function App() {
   }
 
   function handleLock() {
+    logoutSession().catch(() => {});
     clearStoredAccessCode();
     setAuthorized(false);
     setBanner(null);
@@ -105,15 +121,8 @@ export default function App() {
 
   async function handleGenerate(e) {
     e.preventDefault();
-    const errors = {};
-    if (!formData.purpose.trim()) {
-      errors.purpose = 'Communication purpose is required.';
-    }
-    if (!formData.details.trim()) {
-      errors.details =
-        'Please supply important details (names, dates, venues, deadlines).';
-    }
-    if (Object.keys(errors).length > 0) {
+    const { isValid, errors } = validateCommunicationForm(formData);
+    if (!isValid) {
       setFieldErrors(errors);
       setBanner({
         type: 'error',
@@ -128,9 +137,10 @@ export default function App() {
 
     try {
       const result = await generateDraft(formData);
+      setEditingDraftId(null);
       setDraft((prev) => ({
         ...prev,
-        title: prev.title || formData.purpose.trim().slice(0, 80),
+        title: formData.purpose.trim().slice(0, 80),
         subject: result.subject ?? '',
         body: result.body,
         format: formData.format,

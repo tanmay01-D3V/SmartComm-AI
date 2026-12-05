@@ -1,5 +1,45 @@
 import crypto from 'node:crypto';
 
+const SESSION_COOKIE_NAME = 'smartcomm_session';
+const sessions = new Map();
+
+export function createSession() {
+  const token = crypto.randomBytes(32).toString('hex');
+  const ownerId = crypto.randomUUID();
+  sessions.set(token, { ownerId, createdAt: Date.now() });
+  return { token, ownerId };
+}
+
+function getSessionToken(req) {
+  const cookieHeader = req.headers.cookie;
+  if (!cookieHeader) return '';
+  const prefix = `${SESSION_COOKIE_NAME}=`;
+  const cookie = cookieHeader
+    .split(';')
+    .map((item) => item.trim())
+    .find((item) => item.startsWith(prefix));
+  return cookie ? decodeURIComponent(cookie.slice(prefix.length)) : '';
+}
+
+function setSessionCookie(res, token) {
+  res.cookie(SESSION_COOKIE_NAME, token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/api',
+    maxAge: 12 * 60 * 60 * 1000,
+  });
+}
+
+export function clearSessionCookie(res) {
+  res.clearCookie(SESSION_COOKIE_NAME, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/api',
+  });
+}
+
 function safeCompare(a, b) {
   const hashA = crypto.createHash('sha256').update(String(a)).digest();
   const hashB = crypto.createHash('sha256').update(String(b)).digest();
@@ -17,19 +57,15 @@ export function requireAccessCode(req, res, next) {
     });
   }
 
-  const providedCode = req.get('x-access-code')?.trim();
-  if (!providedCode) {
+  const token = getSessionToken(req);
+  const session = sessions.get(token);
+  if (!session) {
     return res.status(401).json({
-      error: 'Access code is required. Please enter the department access code.',
+      error: 'Authentication session is missing or expired. Please unlock the workspace again.',
     });
   }
 
-  if (!safeCompare(providedCode, configuredCode)) {
-    return res.status(403).json({
-      error: 'Invalid access code. Please check with your department administrator.',
-    });
-  }
-
+  req.ownerId = session.ownerId;
   return next();
 }
 
@@ -50,5 +86,23 @@ export function verifyAccessCodeHandler(req, res) {
     return res.status(403).json({ error: 'Invalid access code.' });
   }
 
+  const { token } = createSession();
+  setSessionCookie(res, token);
+  return res.json({ authorized: true });
+}
+
+export function logoutHandler(req, res) {
+  const token = getSessionToken(req);
+  if (token) sessions.delete(token);
+  clearSessionCookie(res);
+  return res.json({ authorized: false });
+}
+
+export function sessionStatusHandler(req, res) {
+  const token = getSessionToken(req);
+  if (!sessions.get(token)) {
+    clearSessionCookie(res);
+    return res.status(401).json({ authorized: false });
+  }
   return res.json({ authorized: true });
 }

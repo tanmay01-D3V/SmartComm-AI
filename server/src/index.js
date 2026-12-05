@@ -5,6 +5,8 @@ import helmet from 'helmet';
 import {
   requireAccessCode,
   verifyAccessCodeHandler,
+  logoutHandler,
+  sessionStatusHandler,
 } from './middleware/authMiddleware.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import {
@@ -23,7 +25,8 @@ app.use(
   cors({
     origin: CLIENT_ORIGIN,
     methods: ['GET', 'POST', 'PATCH', 'DELETE'],
-    allowedHeaders: ['Content-Type', 'x-access-code'],
+    allowedHeaders: ['Content-Type'],
+    credentials: true,
   })
 );
 app.use(express.json({ limit: '100kb' }));
@@ -33,6 +36,8 @@ app.get('/api/health', (_req, res) => {
 });
 
 app.post('/api/auth/verify', authRateLimiter, verifyAccessCodeHandler);
+app.post('/api/auth/logout', logoutHandler);
+app.get('/api/auth/status', sessionStatusHandler);
 
 app.use('/api/generate', requireAccessCode, generateRateLimiter, generateRoutes);
 app.use('/api/drafts', requireAccessCode, draftRoutes);
