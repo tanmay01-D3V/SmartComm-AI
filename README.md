@@ -141,16 +141,14 @@ logs, screenshots, or support messages.
 
 1. Import the same repository into Vercel and set **Root Directory** to `client`.
 2. Use the Vite defaults: build command `npm run build`, output directory `dist`.
-3. Add `VITE_API_BASE_URL` as a Vercel environment variable with the Render API
-   base URL, for example `https://<render-service>.onrender.com/api`.
-4. Redeploy after setting the variable. Set Render's `CLIENT_ORIGIN` to the
-   resulting Vercel production origin.
+3. Production builds use `/api` automatically; `VITE_API_BASE_URL` is only used
+   for local development.
+4. `client/vercel.json` proxies `/api/*` to the Render API, so the browser uses
+   a same-origin session cookie. Set Render's `CLIENT_ORIGIN` to the exact
+   Vercel production origin and redeploy both services after configuration.
 
-The API uses credentialed cross-origin requests. Production sessions require
-HTTPS and `SameSite=None; Secure`; some browsers may restrict third-party cookies
-between default `vercel.app` and `onrender.com` domains. For reliable browser
-sessions, use custom frontend/API domains under the same registrable domain and
-set `CLIENT_ORIGIN` to the frontend origin.
+The same-origin proxy avoids Safari and other browsers' restrictions on
+third-party cookies between the default `vercel.app` and `onrender.com` domains.
 
 The current session store is in-memory: redeploys/restarts invalidate sessions,
 and scaling the Render service to multiple instances can cause authentication
