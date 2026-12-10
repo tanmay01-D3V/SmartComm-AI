@@ -3,7 +3,7 @@ import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
 import {
-  requireAccessCode,
+  requireAuth,
   verifyAccessCodeHandler,
   logoutHandler,
   sessionStatusHandler,
@@ -25,7 +25,7 @@ app.use(
   cors({
     origin: CLIENT_ORIGIN,
     methods: ['GET', 'POST', 'PATCH', 'DELETE'],
-    allowedHeaders: ['Content-Type'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
     credentials: true,
   })
 );
@@ -39,8 +39,8 @@ app.post('/api/auth/verify', authRateLimiter, verifyAccessCodeHandler);
 app.post('/api/auth/logout', logoutHandler);
 app.get('/api/auth/status', sessionStatusHandler);
 
-app.use('/api/generate', requireAccessCode, generateRateLimiter, generateRoutes);
-app.use('/api/drafts', requireAccessCode, draftRoutes);
+app.use('/api/generate', requireAuth, generateRateLimiter, generateRoutes);
+app.use('/api/drafts', requireAuth, draftRoutes);
 
 app.use((_req, res) => {
   res.status(404).json({ error: 'API endpoint not found.' });

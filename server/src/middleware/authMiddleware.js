@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { getFirebaseAuth } from '../config/firebase.js';
 
 const SESSION_COOKIE_NAME = 'smartcomm_session';
 const sessions = new Map();
@@ -19,6 +20,13 @@ function getSessionToken(req) {
     .map((item) => item.trim())
     .find((item) => item.startsWith(prefix));
   return cookie ? decodeURIComponent(cookie.slice(prefix.length)) : '';
+}
+
+function getBearerToken(req) {
+  const header = typeof req.headers.authorization === 'string' ? req.headers.authorization : '';
+  const [scheme, token] = header.split(' ');
+  if (!scheme || scheme.toLowerCase() !== 'bearer' || !token) return '';
+  return token.trim();
 }
 
 function getSessionCookieOptions() {
@@ -49,33 +57,70 @@ function safeCompare(a, b) {
 }
 
 /**
- * Requires a valid session created after the shared department access code is verified.
+ * Verifies a Firebase ID token sent as `Authorization: Bearer <token>`.
+ * Returns null when no bearer token is present, or throws a 401 on an invalid token.
  */
-export function requireAccessCode(req, res, next) {
-  const configuredCode = process.env.ACCESS_CODE?.trim();
-  if (!configuredCode) {
-    return res.status(503).json({
-      error: 'Server access code is not configured. Set ACCESS_CODE in server/.env.',
-    });
+async function getFirebaseIdentity(req) {
+  const idToken = getBearerToken(req);
+  if (!idToken) return null;
+
+  try {
+    const decoded = await getFirebaseAuth().verifyIdToken(idToken);
+    return {
+      ownerId: decoded.uid,
+      email: decoded.email ?? null,
+      name: decoded.name ?? null,
+      picture: decoded.picture ?? null,
+      provider: 'firebase',
+    };
+  } catch (err) {
+    if (err?.statusCode) throw err;
+    const authError = new Error(
+      'Your sign-in session is invalid or has expired. Please sign in again.'
+    );
+    authError.statusCode = 401;
+    throw authError;
+  }
+}
+
+/**
+ * Accepts either a Firebase ID token (preferred) or the legacy department
+ * access-code session cookie, then exposes `req.ownerId` for data scoping.
+ */
+export async function requireAuth(req, res, next) {
+  try {
+    const identity = await getFirebaseIdentity(req);
+    if (identity) {
+      req.ownerId = identity.ownerId;
+      req.user = identity;
+      return next();
+    }
+  } catch (err) {
+    return res.status(err.statusCode || 401).json({ error: err.message });
   }
 
   const token = getSessionToken(req);
   const session = sessions.get(token);
   if (!session) {
     return res.status(401).json({
-      error: 'Authentication session is missing or expired. Please unlock the workspace again.',
+      error: 'Sign in required. Please sign in with Google to continue.',
     });
   }
 
   req.ownerId = session.ownerId;
+  req.user = { ownerId: session.ownerId, provider: 'access-code' };
   return next();
 }
+
+// Backwards-compatible alias for code paths still referencing the old name.
+export const requireAccessCode = requireAuth;
 
 export function verifyAccessCodeHandler(req, res) {
   const configuredCode = process.env.ACCESS_CODE?.trim();
   if (!configuredCode) {
     return res.status(503).json({
-      error: 'Server access code is not configured. Set ACCESS_CODE in server/.env.',
+      error:
+        'Access-code fallback is disabled. Sign in with Google, or set ACCESS_CODE in server/.env.',
     });
   }
 
@@ -100,11 +145,32 @@ export function logoutHandler(req, res) {
   return res.json({ authorized: false });
 }
 
-export function sessionStatusHandler(req, res) {
+export async function sessionStatusHandler(req, res) {
+  try {
+    const identity = await getFirebaseIdentity(req);
+    if (identity) {
+      return res.json({
+        authorized: true,
+        provider: 'firebase',
+        user: {
+          uid: identity.ownerId,
+          email: identity.email,
+          name: identity.name,
+          picture: identity.picture,
+        },
+      });
+    }
+  } catch (err) {
+    return res.status(err.statusCode || 401).json({
+      authorized: false,
+      error: err.message,
+    });
+  }
+
   const token = getSessionToken(req);
   if (!sessions.get(token)) {
     clearSessionCookie(res);
     return res.status(401).json({ authorized: false });
   }
-  return res.json({ authorized: true });
+  return res.json({ authorized: true, provider: 'access-code' });
 }

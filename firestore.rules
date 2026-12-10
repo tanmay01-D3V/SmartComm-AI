@@ -1,0 +1,17 @@
+rules_version = '2';
+
+// SmartComm AI stores drafts through the Express API using the Firebase Admin
+// SDK, which bypasses these rules. Direct client access is intentionally denied
+// so draft bodies cannot be read or modified from the browser without the API's
+// validation and authorization.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /drafts/{draftId} {
+      allow read, write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -22,6 +22,11 @@ import {
   setStoredAccessCode,
   updateDraft,
 } from './services/api';
+import {
+  isFirebaseConfigured,
+  signOutFirebase,
+  watchAuthState,
+} from './services/firebaseAuth';
 import { validateCommunicationForm } from './utils/validation';
 
 const INITIAL_FORM = {
@@ -42,7 +47,9 @@ const INITIAL_DRAFT = {
 };
 
 export default function App() {
-  const [authorized, setAuthorized] = useState(false);
+  const [firebaseUser, setFirebaseUser] = useState(null);
+  const [hasAccessCodeSession, setHasAccessCodeSession] = useState(false);
+  const [isAuthLoading, setIsAuthLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('generate');
 
   const [formData, setFormData] = useState(INITIAL_FORM);
@@ -61,22 +68,38 @@ export default function App() {
 
   const [banner, setBanner] = useState(null);
 
+  const authorized = Boolean(firebaseUser) || hasAccessCodeSession;
+
   useEffect(() => {
+    let active = true;
+
+    const unsubscribe = watchAuthState((user) => {
+      if (!active) return;
+      setFirebaseUser(user);
+      setIsAuthLoading(false);
+    });
+
+    // Also restore the legacy access-code session when that fallback is used.
     checkSession()
-      .then(() => {
-        setStoredAccessCode('');
-        setAuthorized(true);
+      .then((data) => {
+        if (active && data?.provider !== 'firebase') {
+          setHasAccessCodeSession(true);
+        }
       })
-      .catch(() => {
-        clearStoredAccessCode();
-        setAuthorized(false);
-      });
+      .catch(() => {});
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, []);
 
   const handleAuthError = useCallback((err) => {
     if (err.status === 401 || err.status === 403) {
+      signOutFirebase().catch(() => {});
       clearStoredAccessCode();
-      setAuthorized(false);
+      setFirebaseUser(null);
+      setHasAccessCodeSession(false);
       setBanner({ type: 'error', message: err.message });
       return true;
     }
@@ -108,14 +131,16 @@ export default function App() {
 
   function handleAuthenticated(code) {
     setStoredAccessCode(code);
-    setAuthorized(true);
+    setHasAccessCodeSession(true);
     setBanner(null);
   }
 
-  function handleLock() {
+  async function handleLock() {
+    await signOutFirebase().catch(() => {});
     logoutSession().catch(() => {});
     clearStoredAccessCode();
-    setAuthorized(false);
+    setFirebaseUser(null);
+    setHasAccessCodeSession(false);
     setBanner(null);
   }
 
@@ -268,8 +293,24 @@ export default function App() {
     setHasUnsavedChanges(true);
   }
 
+  if (isAuthLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-100">
+        <div className="flex items-center gap-3 text-sm text-slate-500">
+          <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-indigo-600" />
+          Checking your sign-in…
+        </div>
+      </div>
+    );
+  }
+
   if (!authorized) {
-    return <AccessGate onAuthenticated={handleAuthenticated} />;
+    return (
+      <AccessGate
+        onAuthenticated={handleAuthenticated}
+        firebaseConfigured={isFirebaseConfigured}
+      />
+    );
   }
 
   return (
@@ -279,6 +320,7 @@ export default function App() {
         onTabChange={setActiveTab}
         onLock={handleLock}
         draftCount={savedDrafts.length}
+        user={firebaseUser}
       />
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">

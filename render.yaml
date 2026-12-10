@@ -15,6 +15,7 @@ services:
         value: "25000"
       - key: CLIENT_ORIGIN
         sync: false
+      # Optional shared access-code fallback; omit to require Google sign-in only.
       - key: ACCESS_CODE
         sync: false
       - key: GEMINI_API_KEY

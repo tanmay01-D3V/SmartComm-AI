@@ -1,6 +1,10 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { verifyAccessCodeHandler } from '../src/middleware/authMiddleware.js';
+import {
+  createSession,
+  requireAuth,
+  verifyAccessCodeHandler,
+} from '../src/middleware/authMiddleware.js';
 
 function runVerification(nodeEnv) {
   const originalNodeEnv = process.env.NODE_ENV;
@@ -43,5 +47,54 @@ describe('session cookie settings', () => {
     const options = runVerification('development');
     assert.equal(options.secure, false);
     assert.equal(options.sameSite, 'lax');
+  });
+});
+
+function createMockResponse() {
+  return {
+    statusCode: 200,
+    body: null,
+    status(code) {
+      this.statusCode = code;
+      return this;
+    },
+    json(body) {
+      this.body = body;
+      return this;
+    },
+  };
+}
+
+describe('requireAuth middleware', () => {
+  it('rejects requests with neither a Firebase token nor an access-code session', async () => {
+    const req = { headers: {} };
+    const res = createMockResponse();
+    let nextCalled = false;
+
+    await requireAuth(req, res, () => {
+      nextCalled = true;
+    });
+
+    assert.equal(nextCalled, false);
+    assert.equal(res.statusCode, 401);
+    assert.equal(req.ownerId, undefined);
+  });
+
+  it('accepts a valid legacy access-code session as a fallback', async () => {
+    const { token, ownerId } = createSession();
+    const req = {
+      headers: { cookie: `smartcomm_session=${token}` },
+    };
+    const res = createMockResponse();
+    let nextCalled = false;
+
+    await requireAuth(req, res, () => {
+      nextCalled = true;
+    });
+
+    assert.equal(nextCalled, true);
+    assert.equal(req.ownerId, ownerId);
+    assert.equal(req.user.provider, 'access-code');
+    assert.equal(res.statusCode, 200);
   });
 });

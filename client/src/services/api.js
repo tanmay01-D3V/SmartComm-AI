@@ -1,3 +1,5 @@
+import { getFirebaseIdToken } from './firebaseAuth';
+
 const API_BASE = import.meta.env.PROD
   ? '/api'
   : import.meta.env.VITE_API_BASE_URL?.replace(/\/$/, '') || 'http://localhost:5000/api';
@@ -17,8 +19,10 @@ export function clearStoredAccessCode() {
 }
 
 async function request(path, options = {}) {
+  const idToken = await getFirebaseIdToken();
   const headers = {
     'Content-Type': 'application/json',
+    ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}),
     ...options.headers,
   };
 
