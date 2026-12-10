@@ -151,13 +151,9 @@ npm run migrate:draft-owners -- --email=you@example.com --from=<oldOwnerId> --ap
 The migration adds `previousOwnerId` and `ownerMigratedAt` audit fields and never
 touches drafts owned by another existing Firebase user.
 
-Firestore rules live in `firestore.rules` and deny direct browser access; the
-Express API reads and writes with the Admin SDK, which bypasses rules. Deploy the
-rules after logging in to the Firebase CLI:
-
-```bash
-npx firebase-tools deploy --only firestore:rules
-```
+Firestore rules are managed in the Firebase Console under **Firestore Database →
+Rules**. Keep direct client access denied (`allow read, write: if false`) because
+the Express API uses the Admin SDK, which bypasses rules.
 
 ## API Behavior
 
@@ -205,8 +201,9 @@ logs, screenshots, or support messages.
 
 ### Backend on Render
 
-1. Create a Render **Blueprint** from this repository; it reads `render.yaml` and
-   creates the Node web service with `/api/health` as its health check.
+1. Create a **Web Service** in the Render dashboard with **Root Directory** set
+   to `server`, build command `npm ci`, start command `npm start`, and health
+   check path `/api/health`.
 2. Set `CLIENT_ORIGIN` to the exact deployed Vercel origin, including `https://`
    and without a trailing slash.
 3. Enter `GEMINI_API_KEY` and the three Firebase credential values as Render
